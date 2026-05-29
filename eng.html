@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Simulador 3D - Ponta de Eixo (Modo Claro & Sentido Correto com Cores)</title>
+<style>
+  body {
+    background-color: #F4F4F6;
+    color: #1C1C1E;
+    font-family: 'Segoe UI', Consolas, monospace;
+    margin: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+  }
+
+  .cad-container {
+    width: 95vw;
+    height: 90vh;
+    border: 2px solid #D1D1D6;
+    border-radius: 8px;
+    position: relative;
+    background: #FFFFFF;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  }
+
+  #canvas-3d {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* HUD Superior - Modo Claro */
+  .cad-hud {
+    position: absolute;
+    top: 0; left: 0; width: 100%;
+    background: #E5E5EA;
+    padding: 12px 20px;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #D1D1D6;
+    z-index: 10;
+  }
+
+  .cad-title {
+    font-size: 14px;
+    font-weight: bold;
+    color: #1C1C1E;
+    letter-spacing: 1px;
+  }
+
+  .controls { display: flex; gap: 15px; }
+
+  button {
+    background: #FFFFFF;
+    color: #1C1C1E;
+    border: 1px solid #8E8E93;
+    padding: 8px 18px;
+    font-family: Consolas, monospace;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+    border-radius: 4px;
+  }
+
+  button:hover { background: #F2F2F7; border-color: #007AFF; }
+
+  button.danger { background: #FF3B30; color: #FFF; border-color: #E03B30; }
+  button.danger:hover { background: #FF453A; }
+
+  /* Console Inferior - Modo Claro */
+  .cad-console {
+    position: absolute;
+    bottom: 0; left: 0; width: 100%;
+    background: #E5E5EA;
+    border-top: 2px solid #D1D1D6;
+    padding: 10px 20px;
+    box-sizing: border-box;
+    font-size: 13px;
+    color: #007AFF;
+    z-index: 10;
+  }
+
+  .cad-legend { color: #8E8E93; font-size: 11px; margin-top: 4px; }
+
+  /* PAINEL DE CORES (NOVO) */
+  .color-panel {
+    position: absolute;
+    top: 70px;
+    right: 20px;
+    background: #FFFFFF;
+    border: 1px solid #D1D1D6;
+    border-radius: 6px;
+    padding: 15px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .color-panel-title {
+    font-weight: bold;
+    font-size: 12px;
+    text-transform: uppercase;
+    color: #1C1C1E;
+    border-bottom: 1px solid #D1D1D6;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+  }
+
+  .color-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    gap: 20px;
+  }
+
+  input[type="color"] {
+    -webkit-appearance: none;
+    border: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 4px;
+    background: none;
+  }
+  
+  input[type="color"]::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  
+  input[type="color"]::-webkit-color-swatch {
+    border: 1px solid #8E8E93;
+    border-radius: 4px;
+  }
+
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+<div class="cad-container">
+  <div class="cad-hud">
+    <div class="cad-title">PROTÓTIPO TÉCNICO: PONTA DE EIXO EXPOSTA (SENTIDO CORRIGIDO)</div>
+    <div class="controls">
+      <button class="danger" id="btnEjetar" onclick="ejetarChaveta()">EJETAR CHAVETA</button>
+      <button onclick="resetSimulacao()">RESETAR MODELO</button>
+    </div>
+  </div>
+
+  <div class="color-panel">
+    <div class="color-panel-title">Customizar Cores</div>
+    <div class="color-row">
+      <label for="colorEixo">Eixo Central</label>
+      <input type="color" id="colorEixo" value="#7E848C">
+    </div>
+    <div class="color-row">
+      <label for="colorEngrenagem">Engrenagem</label>
+      <input type="color" id="colorEngrenagem" value="#4A5056">
+    </div>
+    <div class="color-row">
+      <label for="colorChaveta">Chaveta</label>
+      <input type="color" id="colorChaveta" value="#E63946">
+    </div>
+    <div class="color-row">
+      <label for="colorCorrente">Corrente</label>
+      <input type="color" id="colorCorrente" value="#2C3035">
+    </div>
+  </div>
+
+  <div id="canvas-3d"></div>
+
+  <div class="cad-console" id="console-log">
+    > SISTEMA OPERANDO EM DIAGNÓSTICO: Acoplamento ativo. Rotação unificada (Anti-horária).
+    <div class="cad-legend">Use o clique esquerdo do mouse para orbitar o cenário se desejar avaliar o rasgo lateral.</div>
+  </div>
+</div>
+
+<script>
+  // --- SETUP THREE.JS (MODO CLARO) ---
+  const container = document.getElementById('canvas-3d');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xF4F4F6); // Fundo claro limpo
+
+  const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+  camera.position.set(0, 15, 45); 
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.shadowMap.enabled = true;
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.target.set(0, -5, 5);
+
+  // --- ILUMINAÇÃO REFORÇADA PARA MODO CLARO ---
+  scene.add(new THREE.AmbientLight(0x888888));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+  dirLight.position.set(20, 40, 30);
+  scene.add(dirLight);
+
+  // --- PARÂMETROS MECÂNICOS DO RASGO ---
+  const radius = 5;      
+  const kw = 2;          
+  const kh = 2;          
+  const kd = 2;          
+  const halfW = kw / 2;
+
+  const angleRight = Math.acos(halfW / radius); 
+  const angleLeft = Math.PI - angleRight;       
+
+  // 1. O EIXO USINADO
+  const shaftShape = new THREE.Shape();
+  shaftShape.moveTo(halfW, radius - kd); 
+  shaftShape.lineTo(halfW, radius * Math.sin(angleRight)); 
+  shaftShape.absarc(0, 0, radius, angleRight, angleLeft, true); 
+  shaftShape.lineTo(-halfW, radius - kd); 
+  shaftShape.lineTo(halfW, radius - kd); 
+
+  const shaftGeo = new THREE.ExtrudeGeometry(shaftShape, { depth: 40, bevelEnabled: false, curveSegments: 32 });
+  shaftGeo.translate(0, 0, -30); 
+  const shaftMat = new THREE.MeshStandardMaterial({ color: 0x7E848C, roughness: 0.4, metalness: 0.6 });
+  const shaftMesh = new THREE.Mesh(shaftGeo, shaftMat);
+
+  // Cruz Azul Escuro na ponta do eixo (Melhor contraste no modo claro)
+  const markMat = new THREE.MeshBasicMaterial({ color: 0x1C1C1E });
+  const mark1 = new THREE.Mesh(new THREE.BoxGeometry(8, 0.6, 0.1), markMat);
+  mark1.position.set(0, 0, 10.05); 
+  const mark2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 8, 0.1), markMat);
+  mark2.position.set(0, 0, 10.05);
+  shaftMesh.add(mark1);
+  shaftMesh.add(mark2);
+
+  const shaftGroup = new THREE.Group();
+  shaftGroup.add(shaftMesh);
+  scene.add(shaftGroup);
+
+  // 2. A ENGRENAGEM
+  const gearRadius = 15;
+  const gearShape = new THREE.Shape();
+  gearShape.absarc(0, 0, gearRadius, 0, Math.PI * 2, false); 
+
+  const holePath = new THREE.Path();
+  holePath.moveTo(halfW, radius * Math.sin(angleRight)); 
+  holePath.absarc(0, 0, radius, angleRight, angleLeft, true); 
+  holePath.lineTo(-halfW, radius + kh); 
+  holePath.lineTo(halfW, radius + kh);  
+  holePath.lineTo(halfW, radius * Math.sin(angleRight)); 
+  gearShape.holes.push(holePath);
+
+  const gearGeo = new THREE.ExtrudeGeometry(gearShape, { depth: 10, bevelEnabled: false, curveSegments: 32 });
+  const gearMat = new THREE.MeshStandardMaterial({ color: 0x4A5056, roughness: 0.5, metalness: 0.5 });
+  const gearMesh = new THREE.Mesh(gearGeo, gearMat);
+
+  // Dentes usinados
+  for(let i=0; i<30; i++) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(2, 3, 10), gearMat);
+    let a = (i/30) * Math.PI * 2;
+    tooth.position.set(Math.cos(a)*15, Math.sin(a)*15, 5); 
+    tooth.rotation.z = a + Math.PI/2;
+    gearMesh.add(tooth);
+  }
+
+  const sprocketGroup = new THREE.Group();
+  sprocketGroup.add(gearMesh);
+  scene.add(sprocketGroup);
+
+  // 3. A CORRENTE EXTERNA ESTÁTICA
+  const chainGroup = new THREE.Group();
+  scene.add(chainGroup); 
+
+  const linkMat = new THREE.MeshStandardMaterial({ color: 0x2C3035, metalness: 0.7, roughness: 0.4 });
+  const totalLinks = 50;
+  const cRadius = 16.2; 
+  const links = [];
+  
+  for(let i=0; i<totalLinks; i++) {
+    const link = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 2.2, 8), linkMat);
+    link.rotation.x = Math.PI / 2;
+    chainGroup.add(link);
+    links.push(link);
+  }
+
+  // 4. A CHAVETA DE FACE (Destaque em Vermelho Vivo)
+  const keyGeo = new THREE.BoxGeometry(1.9, 3.8, 12); 
+  const keyMat = new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.2, metalness: 0.6 });
+  const keyMesh = new THREE.Mesh(keyGeo, keyMat);
+  keyMesh.position.set(0, 5, 4); 
+  
+  const keyGroup = new THREE.Group();
+  keyGroup.add(keyMesh);
+  scene.add(keyGroup);
+
+  // --- EVENTOS DE CUSTOMIZAÇÃO DE COR ---
+  document.getElementById('colorEixo').addEventListener('input', (e) => {
+    shaftMat.color.set(e.target.value);
+  });
+  
+  document.getElementById('colorEngrenagem').addEventListener('input', (e) => {
+    gearMat.color.set(e.target.value);
+  });
+  
+  document.getElementById('colorChaveta').addEventListener('input', (e) => {
+    keyMat.color.set(e.target.value);
+  });
+  
+  document.getElementById('colorCorrente').addEventListener('input', (e) => {
+    linkMat.color.set(e.target.value);
+  });
+
+  // --- LÓGICA MECÂNICA ---
+  let isAcoplado = true;
+  let speed = 0.025;
+  let shaftAngle = 0;
+  let shaftVelocity = speed;
+
+  let keyPhysics = { active: false, x: 0, y: 0, z: 4, vx: 0, vy: 0, rotX: 0, rotY: 0 };
+
+  function atualizarCorrente(offsetAngle) {
+    let offset = (-offsetAngle / (Math.PI * 2)) * totalLinks;
+
+    for(let i=0; i<totalLinks; i++) {
+      let progress = (i - offset) % totalLinks;
+      if (progress < 0) progress += totalLinks;
+      let ratio = progress / totalLinks;
+      
+      let x = 0, y = 0;
+
+      if (ratio < 0.25) {
+        let t = ratio / 0.25;
+        x = cRadius; y = -40 + t * 40;
+      } else if (ratio >= 0.25 && ratio < 0.75) {
+        let t = (ratio - 0.25) / 0.5;
+        let theta = (1 - t) * Math.PI; 
+        x = Math.cos(theta) * cRadius;
+        y = Math.sin(theta) * cRadius;
+      } else {
+        let t = (ratio - 0.75) / 0.25;
+        x = -cRadius; y = 0 - t * 40;
+      }
+      links[i].position.set(x, y, 5); 
+    }
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+
+    sprocketGroup.rotation.z += speed;
+    atualizarCorrente(sprocketGroup.rotation.z);
+
+    if (isAcoplado) {
+      shaftAngle = sprocketGroup.rotation.z;
+      shaftGroup.rotation.z = shaftAngle;
+      keyGroup.rotation.z = shaftAngle;
+    } else {
+      if (shaftVelocity > 0) {
+        shaftVelocity *= 0.92; 
+        if (shaftVelocity < 0.0001) shaftVelocity = 0;
+      }
+      shaftAngle += shaftVelocity;
+      shaftGroup.rotation.z = shaftAngle; 
+
+      if (keyPhysics.active) {
+        keyPhysics.x += keyPhysics.vx;
+        keyPhysics.y += keyPhysics.vy;
+        keyPhysics.vy -= 0.02; 
+        
+        keyMesh.position.set(keyPhysics.x, keyPhysics.y, keyPhysics.z);
+        keyMesh.rotation.x += keyPhysics.rotX;
+        keyMesh.rotation.y += keyPhysics.rotY;
+      }
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  // --- BOTÕES DE EVENTOS ---
+  window.ejetarChaveta = function() {
+    if(!isAcoplado) return;
+    isAcoplado = false;
+
+    const currentAngle = sprocketGroup.rotation.z;
+    keyPhysics.x = Math.cos(currentAngle + Math.PI/2) * 5;
+    keyPhysics.y = Math.sin(currentAngle + Math.PI/2) * 5;
+    
+    keyPhysics.vx = Math.cos(currentAngle + Math.PI) * 0.35;
+    keyPhysics.vy = Math.sin(currentAngle + Math.PI) * 0.35 + 0.25;
+    keyPhysics.rotX = 0.15;
+    keyPhysics.rotY = 0.25;
+    keyPhysics.active = true;
+
+    keyGroup.remove(keyMesh);
+    scene.add(keyMesh);
+
+    document.getElementById('console-log').innerHTML = "> <span style='color: #FF3B30; font-weight:bold;'>[CRÍTICO] Chaveta rompida e expelida! Engrenagem roda em falso para a esquerda. EIXO ESTACIONÁRIO.</span>";
+    document.getElementById('btnEjetar').disabled = true;
+  }
+
+  window.resetSimulacao = function() {
+    isAcoplado = true;
+    shaftVelocity = speed;
+    keyPhysics.active = false;
+    
+    scene.remove(keyMesh);
+    keyGroup.add(keyMesh);
+    keyMesh.position.set(0, 5, 4);
+    keyMesh.rotation.set(0, 0, 0);
+
+    sprocketGroup.rotation.z = 0;
+    shaftGroup.rotation.z = 0;
+    keyGroup.rotation.z = 0;
+
+    document.getElementById('console-log').innerHTML = "> SISTEMA REPARADO. Acoplamento reestabelecido em Modo Claro.";
+    document.getElementById('btnEjetar').disabled = false;
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  });
+
+  animate();
+</script>
+</body>
+</html>
